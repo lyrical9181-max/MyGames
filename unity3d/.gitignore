@@ -1,0 +1,27 @@
+# Unity 생성물
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+*.csproj
+*.sln
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.vs/
+.idea/
+.DS_Store
+
+# 컴파일 검사 산출물
+tools/compile_check/out/
+tools/compile_check/simcheck/*.dll
+tools/compile_check/simcheck/refs.rsp
+__pycache__/

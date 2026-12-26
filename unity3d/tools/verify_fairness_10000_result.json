@@ -1,0 +1,108 @@
+{
+  "races": 10000,
+  "seed0": 1,
+  "characters": [
+    "dabi",
+    "nyangmurabi",
+    "sittungba",
+    "ramjwi",
+    "geobukking",
+    "cheezepang",
+    "capybaratte",
+    "penguin"
+  ],
+  "win_rate": {
+    "dabi": 12.52,
+    "nyangmurabi": 12.85,
+    "sittungba": 12.5,
+    "ramjwi": 12.65,
+    "geobukking": 12.49,
+    "cheezepang": 12.29,
+    "capybaratte": 12.33,
+    "penguin": 12.37
+  },
+  "last_rate": {
+    "dabi": 12.5,
+    "nyangmurabi": 12.5,
+    "sittungba": 12.5,
+    "ramjwi": 12.5,
+    "geobukking": 12.5,
+    "cheezepang": 12.5,
+    "capybaratte": 12.5,
+    "penguin": 12.5
+  },
+  "top3_rate": {
+    "dabi": 37.58,
+    "nyangmurabi": 37.65,
+    "sittungba": 37.41,
+    "ramjwi": 37.59,
+    "geobukking": 37.71,
+    "cheezepang": 37.43,
+    "capybaratte": 37.1,
+    "penguin": 37.53
+  },
+  "expected_win_pct": 12.5,
+  "expected_top3_pct": 37.5,
+  "ultimate": {
+    "fires": 55862,
+    "fires_per_race": 5.59,
+    "races_with_any_ult_pct": 99.5,
+    "passes_hist": {
+      "0": 111,
+      "1": 801,
+      "2": 23991,
+      "3": 15946,
+      "4": 9071,
+      "5": 3575,
+      "6": 1624,
+      "7": 743
+    },
+    "passes_2to4_pct": 87.73,
+    "avg_rank_gain": 2.969,
+    "rank_gain_hist": {
+      "-2": 2,
+      "-1": 16,
+      "0": 118,
+      "1": 939,
+      "2": 23729,
+      "3": 15941,
+      "4": 9098,
+      "5": 3619,
+      "6": 1643,
+      "7": 757
+    },
+    "multiplier_min": 2.8,
+    "multiplier_max": 4.0,
+    "max_observed_speed_ratio_vs_base": 7.443,
+    "avg_duration_sec": 0.76,
+    "duration_hist_sec": {
+      "0.4": 26872,
+      "0.6": 6772,
+      "0.8": 5513,
+      "1.0": 4521,
+      "1.2": 3404,
+      "1.4": 2659,
+      "1.6": 2447,
+      "1.8": 3674
+    }
+  },
+  "penalty": {
+    "fires": 54815,
+    "fires_per_race": 5.48
+  },
+  "integrity": {
+    "final_order_mismatch": 0,
+    "finish_time_mismatch": 0,
+    "avg_warp_dev": 0.00131,
+    "max_warp_dev": 0.1085,
+    "avg_finish_clock_shift_sec": 0.034,
+    "max_finish_clock_shift_sec": 2.875
+  },
+  "timing": {
+    "avg_first_finish_sec": 24.5,
+    "avg_last_finish_sec": 26.8,
+    "avg_spread_sec": 2.3,
+    "avg_events_per_race": 11.07,
+    "max_speed_mps": 297.72
+  }
+}

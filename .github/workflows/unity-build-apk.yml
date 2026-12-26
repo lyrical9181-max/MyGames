@@ -1,0 +1,74 @@
+# =====================================================================================
+#  �곻툘 [3�④퀎] �ㅼ씠猷⑥� Unity 3D �� Android .apk �먮룞 鍮뚮뱶 (GameCI unity-builder@v4)
+# -------------------------------------------------------------------------------------
+#  �� �댁슜�� 洹몃�濡� 蹂듭궗�댁꽌 GitHub ���μ냼(lyrical9181-max/MyGames)�� �꾨옒 �대쫫�쇰줈 �� �뚯씪�� 留뚮뱶�몄슂.
+#      ���μ냼 �� Code �� Add file �� Create new file
+#      �뚯씪 �대쫫 移몄뿉:  .github/workflows/unity-build-apk.yml
+#      (�대쫫 移몄뿉 ".github/workflows/" 源뚯� �④퍡 �낅젰�섎㈃ �대뜑媛� �먮룞�쇰줈 留뚮뱾�댁쭛�덈떎)
+#      �댁슜 遺숈뿬�ｊ린 �� �ㅻⅨ履� �� Commit changes 踰꾪듉
+#
+#  �좑툘 �ㅽ뻾 �꾩뿉 ���μ냼 Secret 3媛쒕� 癒쇱� �깅줉�댁빞 �⑸땲��.
+#      ���μ냼 �� Settings �� Secrets and variables �� Actions �� New repository secret
+#        UNITY_LICENSE  = license.unity3d.com/manual �먯꽌 諛쏆� .ulf �뚯씪 �댁슜 �꾩껜 蹂듭궗쨌遺숈뿬�ｊ린
+#        UNITY_EMAIL    = Unity 怨꾩젙 �대찓��
+#        UNITY_PASSWORD = Unity 怨꾩젙 鍮꾨�踰덊샇
+#
+#  �ㅽ뻾:  ���μ냼 �� Actions �� �� �쇱そ 紐⑸줉 "Unity 3D Android APK 鍮뚮뱶"
+#         �� �ㅻⅨ履� "Run workflow" 踰꾪듉 �� 珥덈줉�� "Run workflow" 踰꾪듉
+#  寃곌낵:  泥� 鍮뚮뱶�� 20~40遺� �뺣룄 嫄몃┰�덈떎. �앸굹硫� �ㅽ뻾 湲곕줉�� �뚮윭 留� �꾨옒 Artifacts �먯꽌
+#         "hey_loser_3d-apk" 瑜� �ㅼ슫濡쒕뱶 �� �뺤텞�� ��硫� hey_loser_3d.apk (�곗뿉 �ㅼ튂�섎㈃ ��!)
+#
+#  鍮뚮뱶�� �� �쇱뼱�섎뒗 �� (unity3d/Assets/HeyLoser/Editor/HeyLoserBuildCLI.cs):
+#      �덉씠�� ��(Assets/Scenes/HeyLoserRace.unity) �먮룞 �앹꽦쨌���� �� Android ��源� �꾪솚
+#      �� unity3d/build/Android/hey_loser_3d.apk �앹꽦 (�ㅽ뙣�섎㈃ 鍮④컙�� X 濡� �쒖떆)
+# =====================================================================================
+name: Unity 3D Android APK 鍮뚮뱶
+
+on:
+  workflow_dispatch:   # Actions ��뿉�� "Run workflow" 踰꾪듉�쇰줈 吏곸젒 �ㅽ뻾
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-apk:
+    name: Unity 2022.3.47f1 쨌 Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: 1) ���μ냼 泥댄겕�꾩썐
+        uses: actions/checkout@v4
+
+      - name: 2) �붿뒪�� 怨듦컙 �뺣낫 (Unity Android �대�吏� ~7GB + IL2CPP 鍮뚮뱶��)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/lib/jvm || true
+          df -h /
+
+      - name: 3) Unity Library 罹먯떆 (�� 踰덉㎏ 鍮뚮뱶遺��� 鍮⑤씪吏�)
+        uses: actions/cache@v4
+        with:
+          path: unity3d/Library
+          key: Library-HeyLoser-Android-${{ hashFiles('unity3d/Assets/**', 'unity3d/Packages/**', 'unity3d/ProjectSettings/**') }}
+          restore-keys: |
+            Library-HeyLoser-Android-
+
+      - name: 4) Unity Android APK 鍮뚮뱶 (GameCI unity-builder)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity3d
+          targetPlatform: Android
+          unityVersion: 2022.3.47f1
+          buildMethod: HeyLoser.Editor.HeyLoserBuildCLI.BuildAndroid
+          buildsPath: build/Android
+
+      - name: 5) �꾩꽦�� APK 瑜� Artifact 濡� �낅줈��
+        uses: actions/upload-artifact@v4
+        with:
+          name: hey_loser_3d-apk
+          path: unity3d/build/Android/hey_loser_3d.apk
+          if-no-files-found: error

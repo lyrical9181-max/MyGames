@@ -47,7 +47,7 @@ godot3d/
 
 1. 워크플로 파일 업로드: 저장소 `lyrical9181-max/MyGames` → **Code → Add file → Create new file**
    파일 이름: `.github/workflows/godot-build-apk.yml`
-   내용: [godot-build-apk 워크플로 txt](../downloads/godot-build-apk.txt) 를 그대로 붙여넣고 **Commit changes**
+   내용: 앱으로 받은 `godot-build-apk.txt` (워크플로 전문)를 그대로 붙여넣고 **Commit changes**
    *(직접 열기: <https://github.com/lyrical9181-max/MyGames/new/main?filename=.github/workflows/godot-build-apk.yml>)*
 2. 저장소 → **Actions 탭 → 왼쪽 "Godot 4.3 3D Android APK 빌드" → Run workflow → 초록색 Run workflow**
    (`godot3d/**` 푸시 시에도 자동 실행됩니다)

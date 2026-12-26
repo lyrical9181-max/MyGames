@@ -1,7 +1,7 @@
 name: hey_loser
 description: "헤이루저 (Hey Loser) — 8인 캐릭터 경마 파티 게임. 꼴찌가 커피 쏜다 ☕"
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
@@ -13,6 +13,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # v2.0: 3D 실사 캐릭터 컷신(mp4) + 중계 음성(mp3) 재생
+  #  - pub 이 Flutter 3.24.5 / Dart 3.5.4 에 맞는 버전을 자동 선택합니다.
+  video_player: ^2.9.2
+  audioplayers: ^6.1.0
 
 dev_dependencies:
   flutter_test:
@@ -21,6 +25,11 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/v2/chars/
+    - assets/v2/cutscenes/
+    - assets/v2/audio/
 
   fonts:
     - family: Jua

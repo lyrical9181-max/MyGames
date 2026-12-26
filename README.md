@@ -294,3 +294,22 @@ DB 구조: `/rooms/{roomCode}/name, stake, seed, excludeEmpty, updatedAt` + `/ro
 - **방 코드 / 초대**: 대기실의 방 코드 복사, `카톡으로 친구 초대`(Android 공유 시트 → 카카오톡 선택), 초대 링크 `heyloser://room?id=XXXX`(앱 설치 시 딥링크로 방 코드 자동 입력).
 - **오프라인 플레이**: 네트워크 없이도 홈 → 방 만들기/빠른 연습으로 끝까지 플레이 가능.
 - **라이선스**: 번들 폰트 Jua / Barlow Condensed 는 SIL Open Font License (`assets/fonts/OFL-*.txt`).
+
+---
+
+## v2.0 — 3D 실사 캐릭터 · 필살기 컷신 · 폭주 중계 (2026-12-26)
+
+- **3D 실사 캐릭터 8종**: `assets/v2/chars/{id}.webp` (512×512 WebP) — 캐릭터 선택/로비/트랙/결과 화면 전면 적용 (`CharacterAvatar` · `RacerSprite` 가 `Image.asset` 사용, 로드 실패 시에만 기존 벡터 아트로 fallback).
+- **필살기 컷신 8종 (3초, 960×540, 24fps, 소리 포함, 각 <550KB)**: `assets/v2/cutscenes/{id}.mp4`
+  - `dabi.mp4` 헬리콥터 귀 이륙 · `nyangmurabi.mp4` 벽력일섬 v2 · `sittungba.mp4` 떼굴떼굴 볼링공 · `ramjwi.mp4` 번개 구름 서핑 · `geobukking.mp4` 쌍로켓 질주 · `cheezepang.mp4` 우다다 · `capybaratte.mp4` 황금 귤 파도 · `penguin.mp4` 배 슬라이딩
+- **폭주 캐스터 + 무덤덤 해설 중계 11종 (64kbps mono)**: `assets/v2/audio/*.mp3`
+  - `opening` · `dabi_ult` · `dabi_pen` · `{id}_ult` ×8 · `finish_loser`
+  - 목소리: 캐스터 `ko-kr-podcaster-9` / 해설 `ko-kr-storyteller-1`, `rubberband tempo=1.22 pitch=1.06 formant=shifted` + `loudnorm I=-14`
+- **경기 연출 (`lib/screens/race_screen.dart`, `lib/widgets/cutscene_overlay.dart`, `lib/services/media_service.dart`)**
+  - 출발 → `opening.mp3`
+  - 필살기/일섬 이벤트 → 화면 중앙 대형 오버레이로 3초 컷신 자동 재생 + `{id}_ult.mp3` 동시 재생, **건너뛰기** 버튼, 재생 실패 시 3D 캐릭터 이미지로 fallback
+  - 같은 캐릭터 컷신은 한 경기에 1회, 최소 3.6초 간격으로 제한(과다 재생 방지)
+  - 다비 패널티(`pen_dabi`) → `dabi_pen.mp3`, 마지막 주자 완주 → `finish_loser.mp3` (결과 화면까지 이어짐)
+  - 경기 화면 상단 🔊 버튼으로 중계 소리 on/off
+- **공정성**: `lib/services/race_engine.dart`(Fisher–Yates 무편향 셔플)는 **수정하지 않음** — 우승/꼴찌 확률 12.5% 유지.
+- **패키지**: `video_player ^2.9.2` · `audioplayers ^6.1.0` (Flutter 3.24.5 / Dart 3.5.4 에서 각각 2.9.5+2.7.16, 6.4.0+5.2.0 으로 해석됨).

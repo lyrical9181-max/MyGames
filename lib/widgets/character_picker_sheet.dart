@@ -121,7 +121,7 @@ class _CharacterPickerSheetState extends State<_CharacterPickerSheet> {
                       physics: const NeverScrollableScrollPhysics(),
                       mainAxisSpacing: 8,
                       crossAxisSpacing: 8,
-                      childAspectRatio: 2.55,
+                      childAspectRatio: 2.30,
                       children: RacerCharacter.all.map(_buildCharacterTile).toList(),
                     ),
                     const SizedBox(height: 12),
@@ -202,7 +202,7 @@ class _CharacterPickerSheetState extends State<_CharacterPickerSheet> {
         ),
         child: Row(
           children: <Widget>[
-            CharacterAvatar(character: c, size: 40, showEmoji: false),
+            CharacterAvatar(character: c, size: 52, showEmoji: false),
             const SizedBox(width: 8),
             Expanded(
               child: Column(

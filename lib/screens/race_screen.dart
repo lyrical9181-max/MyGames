@@ -4,12 +4,16 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../models/character.dart';
 import '../models/race_models.dart';
+import '../services/media_service.dart';
 import '../services/race_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/countdown_overlay.dart';
+import '../widgets/cutscene_overlay.dart';
 import '../widgets/live_rank_board.dart';
 import '../widgets/race_track.dart';
+import '../widgets/racer_assets.dart';
 import 'result_screen.dart';
 
 /// 실시간 경주 트랙 화면 — 60fps AnimationController 로 시뮬레이션을 재생
@@ -46,6 +50,18 @@ class _RaceScreenState extends State<RaceScreen> with SingleTickerProviderStateM
   bool _showGo = false;
   Timer? _goTimer;
 
+  // ── v2.0: 필살기 컷신 + 중계 음성 상태 ───────────────────────────────
+  int _eventCursor = 0;
+  String? _cutsceneChar; // 지금 재생 중인 컷신의 캐릭터 id (null = 없음)
+  String _cutsceneTitle = '';
+  String _cutsceneNick = '';
+  int _cutsceneSerial = 0;
+  final Set<String> _playedCutscenes = <String>{}; // 한 경기에 캐릭터별 1회만
+  double _lastCutsceneAt = -99.0; // 컷신 최소 간격(겹침 방지)
+  bool _openingPlayed = false;
+  bool _dabiPenPlayed = false;
+  bool _finishClipPlayed = false;
+
   @override
   void initState() {
     super.initState();
@@ -53,7 +69,9 @@ class _RaceScreenState extends State<RaceScreen> with SingleTickerProviderStateM
     _controller = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: math.max(1000, (_sim.duration * 1000).round())),
-    )..addStatusListener(_onStatus);
+    )
+      ..addStatusListener(_onStatus)
+      ..addListener(_onRaceTick);
     if (!widget.showCountdown) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _beginRace(goFlash: true);
@@ -64,6 +82,7 @@ class _RaceScreenState extends State<RaceScreen> with SingleTickerProviderStateM
   @override
   void dispose() {
     _goTimer?.cancel();
+    _controller.removeListener(_onRaceTick);
     _controller.removeStatusListener(_onStatus);
     _controller.dispose();
     super.dispose();
@@ -97,6 +116,7 @@ class _RaceScreenState extends State<RaceScreen> with SingleTickerProviderStateM
 
   void _finishRace() {
     if (_finishing || !mounted) return;
+    if (_cutsceneChar != null) setState(() => _cutsceneChar = null);
     setState(() => _finishing = true);
     Future<void>.delayed(const Duration(milliseconds: 850), () {
       if (!mounted) return;
@@ -117,6 +137,82 @@ class _RaceScreenState extends State<RaceScreen> with SingleTickerProviderStateM
     if (!_running || _finishing) return;
     _controller.stop();
     _controller.value = 1.0;
+  }
+
+  // ── v2.0: 경기 중 컷신/중계 트리거 ────────────────────────────────────
+  void _onRaceTick() {
+    if (!_running || _finishing) return;
+    final double t = _controller.value * _sim.duration;
+    _processRaceMedia(t);
+  }
+
+  void _processRaceMedia(double t) {
+    // 1) 출발: 폭주 캐스터 오프닝 중계
+    if (!_openingPlayed && t > 0.05) {
+      _openingPlayed = true;
+      HeyLoserMedia.play('opening');
+    }
+    // 2) 이벤트(필살기 · 일섬 · 다비 패널티) 처리
+    final List<RaceEvent> events = _sim.events;
+    while (_eventCursor < events.length && events[_eventCursor].time <= t) {
+      final RaceEvent e = events[_eventCursor];
+      _eventCursor++;
+      _handleRaceEvent(e, t);
+    }
+    // 3) 결승선: 마지막 주자가 들어온 순간 "헤이 루저" 멘트
+    if (!_finishClipPlayed && t >= _sim.lastFinishTime - 0.05) {
+      _finishClipPlayed = true;
+      if (_cutsceneChar != null) {
+        setState(() => _cutsceneChar = null);
+      }
+      HeyLoserMedia.play('finish_loser');
+    }
+  }
+
+  void _handleRaceEvent(RaceEvent e, double t) {
+    final String cid = _sim.participants[e.racerIndex].characterId;
+    if (e.kind == RaceEventKind.skill || e.kind == RaceEventKind.issen) {
+      _tryStartCutscene(cid, e.title, t);
+    } else if (e.code == 'pen_dabi') {
+      // 다비 '쉬야 타임...' → 캐스터+해설 멘트
+      if (!_dabiPenPlayed && _cutsceneChar == null) {
+        _dabiPenPlayed = true;
+        HeyLoserMedia.play('dabi_pen');
+      }
+    }
+  }
+
+  void _tryStartCutscene(String cid, String title, double t) {
+    if (_cutsceneChar != null) return; // 이미 컷신 재생 중 → 겹침 방지
+    if (_playedCutscenes.contains(cid)) return; // 같은 컷신은 한 경기에 1회만
+    if (t - _lastCutsceneAt < 3.6) return; // 최소 간격(3초 컷신 + 여유)
+    if (!RacerAssets.hasCutscene(cid)) return;
+    RaceParticipant? racer;
+    for (final RaceParticipant p in _sim.participants) {
+      if (p.characterId == cid) {
+        racer = p;
+        break;
+      }
+    }
+    final RaceParticipant? target = racer;
+    if (target == null) return;
+    _playedCutscenes.add(cid);
+    _lastCutsceneAt = t;
+    setState(() {
+      _cutsceneChar = cid;
+      _cutsceneTitle = title;
+      _cutsceneNick = target.nickname;
+      _cutsceneSerial++;
+    });
+    // 동시에 폭주 캐스터 중계 mp3 재생
+    final String? clip = RacerAssets.cutsceneAudioClip[cid];
+    if (clip != null) HeyLoserMedia.play(clip);
+  }
+
+  void _endCutscene() {
+    if (!mounted) return;
+    if (_cutsceneChar == null) return;
+    setState(() => _cutsceneChar = null);
   }
 
   @override
@@ -175,6 +271,17 @@ class _RaceScreenState extends State<RaceScreen> with SingleTickerProviderStateM
                       );
                     },
                   ),
+                ),
+              ),
+            // v2.0: 필살기 3초 컷신 대형 오버레이 (중계 mp3 는 _tryStartCutscene 에서 동시 재생)
+            if (_cutsceneChar != null)
+              Positioned.fill(
+                child: CutsceneOverlay(
+                  key: ValueKey<int>(_cutsceneSerial),
+                  character: RacerCharacter.byId(_cutsceneChar) ?? RacerCharacter.all.first,
+                  nickname: _cutsceneNick,
+                  skillTitle: _cutsceneTitle,
+                  onDone: _endCutscene,
                 ),
               ),
             // 출발! 플래시 (대기실 카운트다운 후 경기장 진입 시)
@@ -287,6 +394,18 @@ class _RaceScreenState extends State<RaceScreen> with SingleTickerProviderStateM
               fontWeight: FontWeight.w700,
               fontSize: 24,
               color: AppColors.gold,
+            ),
+          ),
+          IconButton(
+            tooltip: HeyLoserMedia.enabled ? '중계 소리 끄기' : '중계 소리 켜기',
+            onPressed: () {
+              final bool next = !HeyLoserMedia.enabled;
+              HeyLoserMedia.setEnabled(next);
+              setState(() {});
+            },
+            icon: Icon(
+              HeyLoserMedia.enabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+              color: Colors.white,
             ),
           ),
           IconButton(

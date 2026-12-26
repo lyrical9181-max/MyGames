@@ -32,3 +32,6 @@ Thumbs.db
 # Python
 __pycache__/
 *.pyc
+
+# v2 working assets (masters/sources — app bundle is assets/v2)
+assets_v2/

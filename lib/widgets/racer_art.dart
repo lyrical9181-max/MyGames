@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/character.dart';
+import 'racer_assets.dart';
 
 /// 캐릭터 벡터 아트 페인터 — 8인 전원 고유 디자인 (CustomPainter)
 ///
@@ -679,7 +680,33 @@ class _Art {
   Color lighten(Color c, double f) => Color.lerp(c, Colors.white, f)!;
 }
 
-/// 원형 캐릭터 아바타 (카드/대기실/결과 화면용)
+/// v2.0: 3D 실사 캐릭터 이미지(Image.asset)를 쓰고, 로드 실패 시에만 기존 벡터 아트로 대체합니다.
+Widget _charImageOrPainter(
+  RacerCharacter character, {
+  double runPhase = 0.0,
+  bool running = false,
+  bool boosted = false,
+  BoxFit fit = BoxFit.cover,
+}) {
+  return Image.asset(
+    RacerAssets.charPath(character.id),
+    fit: fit,
+    gaplessPlayback: true,
+    filterQuality: FilterQuality.medium,
+    errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
+      return CustomPaint(
+        painter: RacerPainter(
+          character: character,
+          runPhase: runPhase,
+          running: running,
+          boosted: boosted,
+        ),
+      );
+    },
+  );
+}
+
+/// 원형(라운드) 3D 실사 캐릭터 아바타 (카드/대기실/결과 화면용)
 class CharacterAvatar extends StatelessWidget {
   final RacerCharacter character;
   final double size;
@@ -700,47 +727,39 @@ class CharacterAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double avatarW = size * 0.88;
-    return Container(
+    final double radius = size * 0.28;
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            Color.lerp(character.color, Colors.white, 0.62)!,
-            Colors.white,
-          ],
-        ),
-        border: Border.all(
-          color: highlight ? AppColorsAccent.gold : character.color.withOpacity(0.55),
-          width: highlight ? size * 0.075 : size * 0.055,
-        ),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withOpacity(0.10),
-            blurRadius: size * 0.10,
-            offset: Offset(0, size * 0.04),
-          ),
-        ],
-      ),
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: <Widget>[
-          SizedBox(
-            width: avatarW,
-            height: avatarW * 0.82,
-            child: CustomPaint(
-              painter: RacerPainter(character: character, runPhase: runPhase, running: running),
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFEDEFF2),
+                borderRadius: BorderRadius.circular(radius),
+                border: Border.all(
+                  color: highlight ? AppColorsAccent.gold : character.color.withOpacity(0.60),
+                  width: highlight ? size * 0.075 : size * 0.055,
+                ),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.14),
+                    blurRadius: size * 0.10,
+                    offset: Offset(0, size * 0.04),
+                  ),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: _charImageOrPainter(character, runPhase: runPhase, running: running),
             ),
           ),
           if (showEmoji)
             Positioned(
-              right: -size * 0.03,
-              bottom: -size * 0.03,
+              right: -size * 0.04,
+              bottom: -size * 0.04,
               child: Container(
                 padding: EdgeInsets.all(size * 0.045),
                 decoration: BoxDecoration(
@@ -767,7 +786,7 @@ class AppColorsAccent {
   static const Color red = Color(0xFFD32F2F);
 }
 
-/// 트랙/결과 화면용 주자 스프라이트 (달리기 다리 + 기울기/들어올림/회전 지원)
+/// 트랙/결과 화면용 주자 스프라이트 — 3D 실사 캐릭터 라운드 프로필 + 바운스/기울기/회전/먼지 지원
 class RacerSprite extends StatelessWidget {
   final RacerCharacter character;
   final double size; // 높이(px)
@@ -796,8 +815,9 @@ class RacerSprite extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double w = size * 1.18;
-    final double bob = running ? math.sin(runPhase * 2) * size * 0.045 : 0.0;
+    final double box = size;
+    final double bob = running ? math.sin(runPhase * 2) * size * 0.07 : 0.0;
+    final double borderW = math.max(1.4, size * 0.055);
     return Transform.translate(
       offset: Offset(0, liftPx + bob),
       child: Transform.rotate(
@@ -805,15 +825,44 @@ class RacerSprite extends StatelessWidget {
         child: Transform.scale(
           scale: scale,
           child: SizedBox(
-            width: w,
+            width: size * 1.18,
             height: size,
             child: Stack(
               clipBehavior: Clip.none,
+              alignment: Alignment.center,
               children: <Widget>[
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: RacerPainter(
-                      character: character,
+                // 질주 먼지 (부스트/필살기 중)
+                if (boosted)
+                  Positioned(
+                    left: 0,
+                    bottom: size * 0.02,
+                    child: _DustPuffs(size: size),
+                  ),
+                // 3D 실사 캐릭터 라운드 프로필
+                Positioned(
+                  left: (size * 1.18 - box) / 2,
+                  top: 0,
+                  width: box,
+                  height: box,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEDEFF2),
+                      borderRadius: BorderRadius.circular(box * 0.30),
+                      border: Border.all(
+                        color: boosted ? AppColorsAccent.gold : Colors.white,
+                        width: boosted ? borderW * 1.5 : borderW,
+                      ),
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.28),
+                          blurRadius: size * 0.12,
+                          offset: Offset(0, size * 0.05),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: _charImageOrPainter(
+                      character,
                       runPhase: runPhase,
                       running: running,
                       boosted: boosted,
@@ -822,20 +871,63 @@ class RacerSprite extends StatelessWidget {
                 ),
                 if (showCrown)
                   Positioned(
-                    left: w * 0.40,
-                    top: -size * 0.20,
-                    child: Text('👑', style: TextStyle(fontSize: size * 0.32, height: 1.0)),
+                    top: -size * 0.30,
+                    child: Text('👑', style: TextStyle(fontSize: size * 0.46, height: 1.0)),
                   ),
                 if (showEmoji)
                   Positioned(
-                    left: -size * 0.02,
-                    top: -size * 0.06,
-                    child: Text(character.emoji, style: TextStyle(fontSize: size * 0.28, height: 1.0)),
+                    left: 0,
+                    top: -size * 0.05,
+                    child: Text(character.emoji, style: TextStyle(fontSize: size * 0.40, height: 1.0)),
                   ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 달릴 때 뒤쪽에 피어오르는 작은 먼지 두 송이
+class _DustPuffs extends StatelessWidget {
+  final double size;
+
+  const _DustPuffs({required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    final double d = math.max(6.0, size * 0.34);
+    return SizedBox(
+      width: d * 1.5,
+      height: d,
+      child: Stack(
+        children: <Widget>[
+          Positioned(
+            left: 0,
+            bottom: 0,
+            child: Container(
+              width: d * 0.8,
+              height: d * 0.8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFC9A77C).withOpacity(0.65),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            top: 0,
+            child: Container(
+              width: d * 0.62,
+              height: d * 0.62,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFE4D3BC).withOpacity(0.70),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

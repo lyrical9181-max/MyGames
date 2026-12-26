@@ -109,7 +109,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       const SizedBox(height: 22),
                       // 8인 캐릭터 미리보기
                       SizedBox(
-                        height: 66,
+                        height: 74,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -120,7 +120,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             return Column(
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
-                                CharacterAvatar(character: c, size: 48, showEmoji: false),
+                                CharacterAvatar(character: c, size: 56, showEmoji: false),
                               ],
                             );
                           },

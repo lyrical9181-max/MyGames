@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/race_models.dart';
+import '../services/media_service.dart';
 import '../services/race_engine.dart';
 import '../services/room_service.dart';
 import '../theme/app_theme.dart';
@@ -59,6 +60,8 @@ class _ResultScreenState extends State<ResultScreen> with TickerProviderStateMix
   @override
   void dispose() {
     _stampDelay?.cancel();
+    // 결과 화면을 떠나면 결승 중계 멘트도 정지
+    HeyLoserMedia.stop();
     _crownCtrl.dispose();
     _confettiCtrl.dispose();
     _stampCtrl.dispose();

@@ -3,13 +3,15 @@ extends RefCounted
 ## 헤이루저 8인 캐릭터 카탈로그 + 트랙/레이스 상수.
 ## 값은 Unity판 RacerData.cs / tools/verify_fairness.py 의 PARAMS 와 1:1 로 유지된다.
 ## (10,000판 Monte Carlo 검증: 우승·꼴찌 모두 12.5%)
-## run_scale = v3.1 러닝 스프라이트 시트(spritesheet_{id}.png)의 화면 크기 보정 배율.
-##             시트 셀(384x384) 안에서 캐릭터 키가 작게 잡힌 종(거북킹·치즈팡·펭귄)을 다른 주자와 키를 맞춘다.
+## v4.0 3D GLB 모델 정보 (전부 CC0 — assets/models3d/CREDITS.txt):
+##   model_file   = assets/models3d/ 안의 .glb 파일명 (Skeleton3D + AnimationPlayer 내장)
+##   model_height = 정규화 목표 키(m, 1.8~2.4) — AABB 높이를 이 값에 맞추고 발바닥을 y=0 에 접지
+##   run_clips    = 질주(달리기) 클립 후보 — AnimationPlayer 안의 실제 클립명(접미사 일치)
 
 const TRACK_LENGTH := 1000.0
 const LANE_COUNT := 8
 const LANE_WIDTH := 5.0
-const BASE_PACE := 40.0          # 기준 페이스 (1000m / 25초)
+const BASE_PACE := 60.0          # 기준 페이스 (1000m / 약 16.7초 — v4.0: v3.1 대비 1.5배 빠른 경주)
 const DT := 1.0 / 60.0
 
 static var _all: Array = []
@@ -66,7 +68,7 @@ static func _build() -> Array:
 			"penalty_name": "쉬야 타임...", "penalty_desc": "갑자기 멈춰서 오줌 싸느라 시간을 버린다",
 			"ultimate_effect": "fly", "penalty_effect": "pee",
 			"cutscene_key": "dabi", "commentary_key": "dabi_ult", "penalty_voice_key": "dabi_pen", "character_art_key": "dabi",
-			"run_scale": 1.0,
+			"model_file": "dabi.glb", "model_height": 2.15, "run_clips": ["Gallop"],
 			"wobble": 0.09,
 			"skill_probability": 0.55, "skill_counts": [1, 2, 3], "skill_count_weights": [0.40, 0.40, 0.20],
 			"surge_multiplier": 3.0, "surge_duration": 1.8,
@@ -81,7 +83,7 @@ static func _build() -> Array:
 			"penalty_name": "평소엔 명상 중...", "penalty_desc": "거의 제자리걸음 — 일섬이 터지지 않으면 그대로 진다",
 			"ultimate_effect": "issen", "penalty_effect": "zzz",
 			"cutscene_key": "nyangmurabi", "commentary_key": "nyangmurabi_ult", "penalty_voice_key": "", "character_art_key": "nyangmurabi",
-			"run_scale": 1.0,
+			"model_file": "nyangmurabi.glb", "model_height": 2.05, "run_clips": ["Gallop"],
 			"wobble": 0.08,
 			"skill_probability": 0.55, "skill_counts": [1, 2], "skill_count_weights": [0.60, 0.40],
 			"surge_multiplier": 4.0, "surge_duration": 1.5,
@@ -96,7 +98,7 @@ static func _build() -> Array:
 			"penalty_name": "냠냠...", "penalty_desc": "중간중간 먹이 먹느라 멈춘다",
 			"ultimate_effect": "roll", "penalty_effect": "snack",
 			"cutscene_key": "sittungba", "commentary_key": "sittungba_ult", "penalty_voice_key": "", "character_art_key": "sittungba",
-			"run_scale": 1.0,
+			"model_file": "sittungba.glb", "model_height": 1.9, "run_clips": ["Run"],
 			"wobble": 0.10,
 			"skill_probability": 0.55, "skill_counts": [1, 2], "skill_count_weights": [0.50, 0.50],
 			"surge_multiplier": 2.8, "surge_duration": 1.8,
@@ -111,7 +113,7 @@ static func _build() -> Array:
 			"penalty_name": "폼 잡는 중...", "penalty_desc": "멋진 포즈를 잡느라 잠깐 주춤한다",
 			"ultimate_effect": "thunder", "penalty_effect": "pose",
 			"cutscene_key": "ramjwi", "commentary_key": "ramjwi_ult", "penalty_voice_key": "", "character_art_key": "ramjwi",
-			"run_scale": 1.0,
+			"model_file": "ramjwi.glb", "model_height": 2.35, "run_clips": ["Gallop"],
 			"wobble": 0.10,
 			"skill_probability": 0.55, "skill_counts": [1, 2], "skill_count_weights": [0.50, 0.50],
 			"surge_multiplier": 3.4, "surge_duration": 1.6,
@@ -126,7 +128,7 @@ static func _build() -> Array:
 			"penalty_name": "어억 뒤집힘...", "penalty_desc": "가끔 뒤집혀서 다리만 버둥거린다",
 			"ultimate_effect": "rocket", "penalty_effect": "flip",
 			"cutscene_key": "geobukking", "commentary_key": "geobukking_ult", "penalty_voice_key": "", "character_art_key": "geobukking",
-			"run_scale": 1.117,
+			"model_file": "geobukking.glb", "model_height": 2.25, "run_clips": ["Gallop"],
 			"wobble": 0.07,
 			"skill_probability": 0.55, "skill_counts": [1, 2], "skill_count_weights": [0.50, 0.50],
 			"surge_multiplier": 3.6, "surge_duration": 1.6,
@@ -141,7 +143,7 @@ static func _build() -> Array:
 			"penalty_name": "깜짝이야!", "penalty_desc": "앞사람이 낸 소리에 놀라서 제자리 점프",
 			"ultimate_effect": "udada", "penalty_effect": "jump",
 			"cutscene_key": "cheezepang", "commentary_key": "cheezepang_ult", "penalty_voice_key": "", "character_art_key": "cheezepang",
-			"run_scale": 1.219,
+			"model_file": "cheezepang.glb", "model_height": 1.85, "run_clips": ["Gallop"],
 			"wobble": 0.10,
 			"skill_probability": 0.55, "skill_counts": [1, 2], "skill_count_weights": [0.50, 0.50],
 			"surge_multiplier": 3.2, "surge_duration": 1.7,
@@ -156,7 +158,7 @@ static func _build() -> Array:
 			"penalty_name": "평온 산책", "penalty_desc": "세상 평온하게 느릿느릿 산책한다",
 			"ultimate_effect": "citrus", "penalty_effect": "stroll",
 			"cutscene_key": "capybaratte", "commentary_key": "capybaratte_ult", "penalty_voice_key": "", "character_art_key": "capybaratte",
-			"run_scale": 1.0,
+			"model_file": "capybaratte.glb", "model_height": 2.3, "run_clips": ["Gallop"],
 			"wobble": 0.06,
 			"skill_probability": 0.52, "skill_counts": [1, 2], "skill_count_weights": [0.55, 0.45],
 			"surge_multiplier": 3.3, "surge_duration": 1.7,
@@ -171,7 +173,7 @@ static func _build() -> Array:
 			"penalty_name": "어? 너무 갔네...", "penalty_desc": "너무 잘 미끄러져서 가끔 코스 이탈",
 			"ultimate_effect": "slide", "penalty_effect": "offtrack",
 			"cutscene_key": "penguin", "commentary_key": "penguin_ult", "penalty_voice_key": "", "character_art_key": "penguin",
-			"run_scale": 1.092,
+			"model_file": "penguin.glb", "model_height": 1.85, "run_clips": ["Move"],
 			"wobble": 0.10,
 			"skill_probability": 0.55, "skill_counts": [1, 2], "skill_count_weights": [0.55, 0.45],
 			"surge_multiplier": 3.1, "surge_duration": 1.8,

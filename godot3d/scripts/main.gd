@@ -11,7 +11,7 @@ extends Node
 enum Phase { BOOT, COUNTDOWN, RACING, CUTSCENE, RESULT }
 
 const COUNTDOWN_STEP := 0.85
-const CUTSCENE_MIN_GAP := 3.6
+const CUTSCENE_MIN_GAP := 2.4      # v4.0: 경주 1.5배 가속에 맞춰 컷신 간격도 조정 (기존 3.6s × 1/1.5)
 const MAX_CUTSCENES_PER_RACE := 4
 
 var phase: int = Phase.BOOT
@@ -40,6 +40,10 @@ var _rank_buffer: Array = []
 var _clock: float = 0.0
 var _initialized: bool = false
 var _tex_cache: Dictionary = {}
+# v4.0 스마트 중계 (선두권 변동/빈 구간 자동 해설)
+var _auto_comment_timer: float = 0.0
+var _auto_comment_toggle: int = 0
+var _smart_comment_hits: int = 0
 
 
 func _ready() -> void:
@@ -111,6 +115,7 @@ func setup_all() -> void:
 	# 8) 엔진 시그널
 	engine.ultimate_triggered.connect(_handle_ultimate)
 	engine.penalty_triggered.connect(_handle_penalty)
+	engine.rank_changed.connect(_handle_rank_changed)
 	engine.racer_finished.connect(_handle_racer_finished)
 	engine.race_complete.connect(_handle_race_complete)
 
@@ -153,6 +158,9 @@ func _run_restart(serial: int) -> void:
 	_dabi_pen_voice_played = false
 	_scoreboard_timer = 0.0
 	_hud_timer = 0.0
+	_auto_comment_timer = 0.0
+	_auto_comment_toggle = 0
+	_smart_comment_hits = 0
 	phase = Phase.COUNTDOWN
 
 	await get_tree().process_frame
@@ -178,6 +186,8 @@ func _run_restart(serial: int) -> void:
 func _begin_race_now() -> void:
 	engine.begin_race(fixed_seed if use_fixed_seed else -1)
 	engine.playback_speed = 1.0
+	_auto_comment_timer = 0.0
+	_auto_comment_toggle = 0
 	audio.play_start_bell()
 	audio.play_opening()
 	audio.start_loops()
@@ -230,6 +240,9 @@ func _handle_ultimate(racer: Dictionary, ev: RaceEventData) -> void:
 	else:
 		audio.play_ult_boom()
 		cam.shake(0.12, 0.32)
+		# 컷신을 못 띄우는 필살기도 해설은 반드시 연결 (채널이 비면 바로, 말 중이면 끝나는 대로)
+		if audio.queue_commentary(str(racer.commentary_key), 80, 1.0, 1.0):
+			_smart_comment_hits += 1
 
 
 func _handle_cutscene_done() -> void:
@@ -246,6 +259,69 @@ func _handle_penalty(racer: Dictionary, ev: RaceEventData) -> void:
 	if str(racer.id) == "dabi" and not _dabi_pen_voice_played and str(racer.penalty_voice_key) != "":
 		_dabi_pen_voice_played = true
 		audio.play_penalty_commentary(racer)
+		_smart_comment_hits += 1
+	elif str(racer.penalty_voice_key) != "":
+		if not _dabi_pen_voice_played:
+			_dabi_pen_voice_played = true
+			audio.play_penalty_commentary(racer)
+			_smart_comment_hits += 1
+	else:
+		# 패널티 전용 음성이 없는 선수 → 해당 선수의 해설 mp3 를 우선 큐잉해서 바로 연결
+		if audio.queue_commentary(str(racer.commentary_key), 60, 0.92, 1.5):
+			_smart_comment_hits += 1
+
+
+## v4.0 스마트 중계: 선두 교체 / 선두권(1~2위) 진입·이탈 순간에 해당 선수 해설 mp3 우선 큐잉
+func _handle_rank_changed(racer: Dictionary, old_rank: int, new_rank: int) -> void:
+	if phase != Phase.RACING or audio == null or engine == null:
+		return
+	if not engine.is_running or engine.is_paused:
+		return
+	var key: String = str(racer.commentary_key)
+	if new_rank == 1 and old_rank > 1:
+		# 선두 교체!
+		if audio.queue_commentary(key, 30, 1.0, 2.0):
+			_smart_comment_hits += 1
+	elif new_rank == 2 and old_rank > 2:
+		# 선두권(2위) 진입!
+		if audio.queue_commentary(key, 20, 0.95, 2.0):
+			_smart_comment_hits += 1
+	elif old_rank <= 2 and new_rank > 2:
+		# 선두권에서 밀려남 → 지금 선두 해설로 이어 붙이기
+		var order: Array = engine.get_rank_order()
+		if order.size() > 0:
+			var leader: Dictionary = RacerCatalog.by_index(int(order[0]))
+			if audio.queue_commentary(str(leader.commentary_key), 15, 1.0, 2.0):
+				_smart_comment_hits += 1
+
+
+## 매 프레임: 해설 큐 소진 + 달리는 내내 빈 구간이 0.3초 넘으면 선두권 선수 해설 자동 연결
+func _update_smart_commentary(delta: float) -> void:
+	if audio == null:
+		return
+	audio.update_commentary(delta)
+	if phase != Phase.RACING or engine == null or engine.simulation == null:
+		return
+	if engine.race_time < 0.5 or not engine.is_running or engine.is_paused:
+		return
+	if audio.is_commentary_playing() or audio.queue_size() > 0:
+		return
+	_auto_comment_timer -= delta
+	if _auto_comment_timer > 0.0:
+		return
+	_auto_comment_timer = 0.30
+	var order: Array = engine.get_rank_order()
+	if order.size() < 3:
+		return
+	# 선두→2위→3위 순환하며 쿨다운에 걸리지 않는 첫 선수를 해설
+	for k in 3:
+		var idx: int = (_auto_comment_toggle + k) % 3
+		var ri: int = int(order[idx])
+		var rc: Dictionary = RacerCatalog.by_index(ri)
+		if audio.queue_commentary(str(rc.commentary_key), 5, 0.92, 4.0):
+			_auto_comment_toggle = (idx + 1) % 3
+			_smart_comment_hits += 1
+			return
 
 
 func _handle_racer_finished(_racer: Dictionary, rank: int) -> void:
@@ -258,6 +334,7 @@ func _handle_race_complete(_final_order: Array) -> void:
 	_result_shown_at = _clock
 	engine.playback_speed = 1.0
 	audio.stop_loops()
+	audio.clear_commentary_queue()
 	audio.play_finish_fanfare()
 	audio.play_finish_loser()
 	hud.hide_countdown()
@@ -311,6 +388,7 @@ func _process(delta: float) -> void:
 		leader_speed = (leader_pos - sim.position_at(leader, t - 0.12)) / 0.12
 	var running: bool = phase == Phase.RACING or phase == Phase.CUTSCENE
 	audio.update_mix(leader_speed if running else 0.0, tension, running, delta)
+	_update_smart_commentary(delta)
 
 	# HUD (0.1초마다)
 	_hud_timer -= delta

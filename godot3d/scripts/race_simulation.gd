@@ -6,6 +6,7 @@ extends RefCounted
 ##   필살기/패널티가 아무리 터져도 최종 순위는 절대 바뀌지 않는다.
 ##
 ## 이 파일의 수식·상수·난수 호출 순서는 `tools/verify_fairness.py` · Unity `RaceEngine.cs` 와 1:1 이다.
+## v4.0: 전체 경주 1.5배 가속 — 1등 완주 시각 23.5~25.5초 → 15.6~17.0초 (경쾌한 약 17초 경주).
 
 const TRACK := 1000.0
 const DT := 1.0 / 60.0
@@ -229,7 +230,8 @@ static func simulate(racers: Array, seed_value: int) -> RaceSimulation:
 		final_order[j] = tmp
 
 	# ---- B) final_order 순서대로 완주 시각 배정 ----
-	var tcur: float = rng.range_f(23.5, 25.5)
+	# v4.0: v3.1(23.5~25.5초) 대비 1.5배 빠른 경주 — 1등 15.6~17.0초, 꼴찌까지 약 18~20초
+	var tcur: float = rng.range_f(15.6, 17.0)
 	if n > 0:
 		finish_time[final_order[0]] = tcur
 	for k in range(1, n):

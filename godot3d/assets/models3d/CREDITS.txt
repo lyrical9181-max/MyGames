@@ -1,0 +1,51 @@
+헤이루저 v4.0 — 3D 캐릭터 모델 출처 및 라이선스 (전부 CC0 1.0 Universal · 퍼블릭 도메인)
+==========================================================================================
+수집일: 2026-12-27 (KST)
+라이선스 확인: 각 원본 팩 공식 페이지에 "License CC0" 표기 + CC0 1.0 법적 문서
+  https://creativecommons.org/publicdomain/zero/1.0/
+모든 모델은 100% 무료 · 상업적 사용 가능 · 저작자 표시 의무 없음 (CC0).
+아래 기록은 투명성을 위해 남기는 출처 메모입니다.
+
+[공통] Quaternius — Ultimate Animated Animal Pack (CC0 1.0, 2021-07, 12종 · 12~13개 애니메이션 내장)
+  공식 페이지 : https://quaternius.com/packs/ultimateanimatedanimals.html
+  다운로드 미러(공식 팩 그대로 공개 미러) : https://github.com/trebeljahr/quaternius-showcase
+               → public/glb/animals_pack/ (LICENSES.md: CC0-1.0, Source URL = 공식 페이지)
+  원본 포맷: glTF/GLB. 스켈레톤 + AnimationPlayer 내장:
+    AnimalArmature|Gallop · Walk · Idle · Idle_2 · Idle_2_HeadLow/Idle_Headlow · Gallop_Jump ·
+    Jump_ToIdle/Jump_toIdle · Attack/Attack_Headbutt/Attack_Kick · Eating · Death ·
+    Idle_HitReact_Left/Right
+
+[공통] Quaternius — Farm Animal Pack (CC0 1.0, 7종)
+  공식 페이지 : https://quaternius.com/packs/farmanimal.html
+  본 프로젝트에서 쓴 파일: pig.glb — SpeciesQuest(CC0 1.0)가 같은 팩의 Pig.blend 를 Blender 4.3.2 로
+  glTF(GLB) 변환한 파일 (원본 애니메이션 Idle · WalkSlow · Walk · Run · Jump · Death 보존)
+  출처 : https://speciesquest.com/assets/daily/animals/pig.glb
+         (https://speciesquest.com/credits · https://speciesquest.com/assets/daily/asset-manifest.json)
+         의 asset-manifest.json: pack=quaternius-farm-animals, license=CC0-1.0, originalName=Pig.blend
+
+[공통] Carve — Creatures pack (CC0 1.0, 35종, 2026-12-20 개정)
+  공식 페이지 : https://www.getcarve.app/assets/collections/creatures
+  본 프로젝트에서 쓴 파일: penguin.glb (= https://www.getcarve.app/assets/creatures-penguin.glb,
+  SHA-256 58566c2ee5043c62e64e58ce414c74215763059b774541d35a7de7b8494c4258, 82,960 bytes)
+  애니메이션: Idle · Move(0.5s) · Attack · Hit · Death. 정점 색상 1머티리얼, 7본 스켈레톤.
+
+──────────────────────────────────────────────────────────────────────────
+파일          | 주자(번호)  | 원본 모델            | 출처 / 팩                          | 실제 사용 클립 (AnimationPlayer)
+──────────────────────────────────────────────────────────────────────────
+dabi.glb        | 1 다비       | ShibaInu.glb         | Quaternius Ultimate Animated Animals | AnimalArmature|Gallop, Idle, Idle_2_HeadLow, Gallop_Jump, Death, Walk, Eating …
+nyangmurabi.glb | 2 냥무라비   | Wolf.glb             | Quaternius Ultimate Animated Animals | AnimalArmature|Gallop, Idle_2, Jump_ToIdle, Death, Walk, Eating, Attack …
+sittungba.glb   | 3 시뚱바     | Pig.blend → pig.glb  | Quaternius Farm Animal Pack (SpeciesQuest CC0 GLB 변환) | Run, Idle, WalkSlow, Walk, Jump, Death
+ramjwi.glb      | 4 람쥐썬더   | Stag.glb             | Quaternius Ultimate Animated Animals | AnimalArmature|Gallop, Idle_2, Idle_Headlow, Gallop_Jump, Attack_Headbutt, Death, Walk, Eating …
+geobukking.glb  | 5 거북킹     | Bull.glb             | Quaternius Ultimate Animated Animals | AnimalArmature|Gallop, Idle_2, Idle_Headlow, Gallop_Jump, Death, Walk, Eating, Attack_Kick …
+cheezepang.glb  | 6 치즈팡     | Fox.glb              | Quaternius Ultimate Animated Animals | AnimalArmature|Gallop, Idle_2_HeadLow, Gallop_Jump, Jump_ToIdle, Death, Walk, Eating, Attack …
+capybaratte.glb | 7 카피바라떼 | Alpaca.glb           | Quaternius Ultimate Animated Animals | AnimalArmature|Gallop, Idle_2, Idle_Headlow, Gallop_Jump, Death, Walk, Eating, Attack_Kick …
+penguin.glb     | 8 펭귄총사   | creatures-penguin.glb| Carve Creatures (CC0)                | Move, Idle, Death, Attack
+──────────────────────────────────────────────────────────────────────────
+참고 (채택하지 않은 후보):
+ - Quaternius 「Cute Animated Monsters」 Penguin.gltf: 미러본에 Idle 1개 클립만 남아 있어 제외
+   (공식 Google Drive 원본은 다운로드 할당량 초과로 받지 못함)
+ - Quaternius 「Animal Pack Vol.2」 Cat.blend / Godot 변환 cat.glb: Idle·Walking 2클립뿐이라 제외
+ - Carve Cat / Dog / Pig / Rabbit 등: 위 8종 채택 후 미사용
+
+소품(스카프·번호 배지·카타나·묠니르·치즈 모자·귤·등껍질 돔·깃털)은 전부 본 프로젝트에서
+Godot 기본 메쉬(BoxMesh/SphereMesh/CylinderMesh/TorusMesh/PrismMesh)로 코드 생성한 오리지널입니다.

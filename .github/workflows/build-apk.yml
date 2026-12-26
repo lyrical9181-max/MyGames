@@ -1,0 +1,131 @@
+
+
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+    paths-ignore:
+      - '**.md'
+      - 'tools/**'
+  pull_request:
+    branches: [ main, master ]
+    paths-ignore:
+      - '**.md'
+      - 'tools/**'
+  workflow_dispatch:
+    inputs:
+      split_per_abi:
+        description: 'ABI蹂� 遺꾪븷 APK�� �④퍡 鍮뚮뱶 (arm64-v8a / armeabi-v7a / x86_64)'
+        required: false
+        default: 'false'
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Flutter Android APK 鍮뚮뱶
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: 1) 泥댄겕�꾩썐
+        uses: actions/checkout@v4
+
+      - name: 2) Java 17 �ㅼ젙 (AGP 8.1 / Gradle 8.3 �꾩닔)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 3) Flutter 3.24.5 (stable) �ㅼ젙
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+
+      - name: 4) Flutter 踰꾩쟾 �뺤씤
+        run: flutter --version
+
+      - name: 5) �곕━ �뚯뒪/�ㅼ젙 諛깆뾽 (flutter create 媛� ��뼱�곗� �딅룄濡� �덉쟾�μ튂)
+        run: |
+          set -e
+          mkdir -p /tmp/heyloser_backup
+          cp -r lib /tmp/heyloser_backup/lib
+          cp -r assets /tmp/heyloser_backup/assets
+          cp pubspec.yaml /tmp/heyloser_backup/pubspec.yaml
+          cp android/settings.gradle /tmp/heyloser_backup/settings.gradle
+          cp android/build.gradle /tmp/heyloser_backup/build.gradle
+          cp android/gradle.properties /tmp/heyloser_backup/gradle.properties
+          cp android/app/build.gradle /tmp/heyloser_backup/app_build.gradle
+          cp android/app/src/main/AndroidManifest.xml /tmp/heyloser_backup/AndroidManifest.xml
+          cp android/app/src/main/kotlin/com/heyloser/app/MainActivity.kt /tmp/heyloser_backup/MainActivity.kt
+          cp -r android/app/src/main/res /tmp/heyloser_backup/res
+
+      - name: 6) �꾨씫�� Android 蹂댁씪�ы뵆�덉씠�� �앹꽦 (gradlew, gradle-wrapper.jar, 由ъ냼�� ��)
+        run: flutter create --platforms=android --org com.heyloser --project-name hey_loser .
+
+      - name: 7) �먮룞 �앹꽦�� 以묐났 MainActivity / �섑뵆 �뚯뒪�� �뺣━
+        run: |
+          rm -rf android/app/src/main/kotlin/com/heyloser/hey_loser
+          rm -f test/widget_test.dart
+
+      - name: 8) �곕━ �뚯뒪쨌Android �ㅼ젙 蹂듭썝 (�⑦궎吏�紐� com.heyloser.app �좎�)
+        run: |
+          set -e
+          rm -rf lib && cp -r /tmp/heyloser_backup/lib lib
+          rm -rf assets && cp -r /tmp/heyloser_backup/assets assets
+          cp -f /tmp/heyloser_backup/pubspec.yaml pubspec.yaml
+          cp -f /tmp/heyloser_backup/settings.gradle android/settings.gradle
+          cp -f /tmp/heyloser_backup/build.gradle android/build.gradle
+          cp -f /tmp/heyloser_backup/gradle.properties android/gradle.properties
+          cp -f /tmp/heyloser_backup/app_build.gradle android/app/build.gradle
+          cp -f /tmp/heyloser_backup/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          mkdir -p android/app/src/main/kotlin/com/heyloser/app
+          cp -f /tmp/heyloser_backup/MainActivity.kt android/app/src/main/kotlin/com/heyloser/app/MainActivity.kt
+          rm -rf android/app/src/main/res && cp -r /tmp/heyloser_backup/res android/app/src/main/res
+          echo "--- android files ---"
+          find android -type f | sort | head -70
+
+      - name: 9) �섏〈�� �ㅼ튂
+        run: flutter pub get
+
+      - name: 10) �뺤쟻 遺꾩꽍 (李멸퀬�� 쨌 �ㅽ뙣�대룄 鍮뚮뱶�� 怨꾩냽)
+        continue-on-error: true
+        run: flutter analyze
+
+      - name: 11) �⑥쐞 �뚯뒪�� (李멸퀬�� 쨌 �ㅽ뙣�대룄 鍮뚮뱶�� 怨꾩냽)
+        continue-on-error: true
+        run: flutter test
+
+      - name: 12) 由대━�� APK (universal) 鍮뚮뱶
+        run: flutter build apk --release
+
+      - name: 13) ABI 遺꾪븷 APK 鍮뚮뱶 (�뚰겕�뚮줈 �섎룞 �ㅽ뻾 �� �듭뀡)
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.split_per_abi == 'true' }}
+        run: flutter build apk --release --split-per-abi
+
+      - name: 14) �곗텧臾� �뺣━
+        run: |
+          mkdir -p build/artifacts
+          cp build/app/outputs/flutter-apk/app-release.apk build/artifacts/app-release.apk
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            if [ -f "build/app/outputs/flutter-apk/app-${abi}-release.apk" ]; then
+              cp "build/app/outputs/flutter-apk/app-${abi}-release.apk" build/artifacts/
+            fi
+          done
+          ls -lh build/artifacts
+
+      - name: 15) APK Artifact �낅줈��
+        uses: actions/upload-artifact@v4
+        with:
+          name: hey-loser-apk-${{ github.run_number }}
+          path: build/artifacts/*.apk
+          if-no-files-found: error
+          retention-days: 30

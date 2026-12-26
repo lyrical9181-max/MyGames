@@ -1,18 +1,28 @@
 class_name RacerVisual
 extends Node3D
-## 주자 1명의 3D 연출 — "생동감 있게 달리는" 절차 애니메이션.
-##   · 투명 누끼 PNG(Sprite3D, 카메라 빌보드) + 바닥 그림자 + 폭주 잔상/스피드 스트릭
-##   · 속도 비례 갤럽 바운스(hop) + 전진 피치 기울기(lean) + 좌우 스트라이드 흔들림(roll/yaw) + 스쿼시
+## 주자 1명의 3D 연출 — v3.1: 실제 달리기 스프라이트 시트 애니메이션.
+##   · 8프레임 러닝 사이클 스프라이트 시트(spritesheet_{id}.png, 3072x384, hframes=8)를
+##     Sprite3D(카메라 빌보드)에 올려 실제 속도에 비례해 프레임을 재생 (정지 0fps, 질주 10~12fps, 폭주 24~30fps)
+##   · 시트가 없으면 기존 누끼 PNG로 자동 폴백
+##   · 바닥 그림자 + 폭주 잔상/스피드 스트릭 + 발밑 흙먼지
+##   · 프레임 안에 이미 상하 바운스가 있어 갤럽 hop/roll/yaw/스쿼시는 줄이고 전진 피치 기울기(lean)만 유지
 ##   · 발밑 흙먼지 CPUParticles3D (필살기 폭주 시 3배 — ult 이미터 동시 가동!)
 ##   · 패널티 코믹 포즈: 다비 오줌(웅크림+부들부들+노란 웅덩이), 잠듦, 냠냠, 폼잡기, 뒤집힘, 제자리 점프, 산책, 코스이탈
 
 enum State { IDLE, RUNNING, ULTIMATE, PENALTY, FINISHED }
 
-const VISUAL_HEIGHT := 3.4
+const VISUAL_HEIGHT := 3.4          # 스프라이트 셀 1칸(384px)이 차지하는 월드 높이
+const SHEET_FRAMES := 8              # 가로 프레임 수 (hframes)
+const SHEET_CELL_PX := 384.0         # 시트 셀 한 칸의 픽셀 크기
+const SHEET_FOOT_MARGIN := 16.0 / 384.0  # 셀 아래쪽 발 기준선 여백 비율
 const BASE_STRIDE_HZ := 2.3
-const HOP_AMPLITUDE := 0.30
+const HOP_AMPLITUDE := 0.11          # (v3.0: 0.30) 프레임 자체 바운스가 있어 줄임
 const MAX_LEAN_DEGREES := 18.0
 const LANE_SWAY_AMPLITUDE := 0.45
+# 러닝 사이클 재생 속도 — speed_ratio(= 현재 속도 / BASE_PACE)에 비례
+const RUN_FPS_PER_RATIO := 12.0
+const RUN_FPS_MIN := 3.0
+const RUN_FPS_MAX := 30.0
 
 var racer_index: int = 0
 var engine: RaceEngine = null
@@ -43,6 +53,11 @@ var _event_start_clock: float = 0.0
 var _last_event_seen: RaceEventData = null
 var _ult_fx_hold: float = 0.0
 var _fx_ready: bool = false
+var _has_sheet: bool = false
+var _run_scale: float = 1.0
+var _run_phase: float = 0.0     # 스프라이트 프레임 누적 위상
+var _run_frame: int = 0
+var _anim_fps: float = 0.0
 
 
 func setup(index: int, engine_ref: RaceEngine, track_ref: TrackBuilder, cam: Camera3D) -> void:
@@ -72,6 +87,16 @@ func _load_cutout() -> Texture2D:
 	return null
 
 
+## v3.1 러닝 스프라이트 시트 (8프레임 가로 시트). 없으면 null.
+func _load_sheet() -> Texture2D:
+	var path: String = "res://assets/characters/spritesheet_%s.png" % str(data.character_art_key)
+	if ResourceLoader.exists(path):
+		var tex: Texture2D = load(path)
+		if tex != null and tex.get_height() > 0 and tex.get_width() >= tex.get_height() * SHEET_FRAMES:
+			return tex
+	return null
+
+
 func _ensure_visuals() -> void:
 	if _fx_ready:
 		return
@@ -80,11 +105,19 @@ func _ensure_visuals() -> void:
 		_pivot.name = "Pivot"
 		add_child(_pivot)
 
-	var tex: Texture2D = _load_cutout()
-	var aspect: float = 1.0
+	var sheet: Texture2D = _load_sheet()
+	_has_sheet = sheet != null
+	_run_scale = float(data.run_scale) if data.has("run_scale") else 1.0
+	var tex: Texture2D = sheet if _has_sheet else _load_cutout()
 	var pixel: float = VISUAL_HEIGHT / 1024.0
-	if tex != null and tex.get_height() > 0:
-		aspect = float(tex.get_width()) / float(tex.get_height())
+	var hframes: int = 1
+	var sprite_y: float = VISUAL_HEIGHT * 0.5
+	if _has_sheet:
+		hframes = SHEET_FRAMES
+		pixel = (VISUAL_HEIGHT / SHEET_CELL_PX) * _run_scale
+		# 셀 아래 발 기준선 여백만큼 내려서 발이 지면(y=0)에 닿게
+		sprite_y = VISUAL_HEIGHT * 0.5 - VISUAL_HEIGHT * SHEET_FOOT_MARGIN * _run_scale
+	elif tex != null and tex.get_height() > 0:
 		pixel = VISUAL_HEIGHT / float(tex.get_height())
 	var accent: Color = data.accent_color if data.has("accent_color") else Color(1, 0.85, 0.3)
 
@@ -95,32 +128,38 @@ func _ensure_visuals() -> void:
 		_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 		_sprite.shaded = false
 		_sprite.double_sided = false
-		_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED if _has_sheet else SpriteBase3D.ALPHA_CUT_DISCARD
 		_sprite.alpha_scissor_threshold = 0.05
 		_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_pivot.add_child(_sprite)
+	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED if _has_sheet else SpriteBase3D.ALPHA_CUT_DISCARD
 	_sprite.texture = tex
+	_sprite.hframes = hframes
+	_sprite.vframes = 1
+	_sprite.frame = 0
 	_sprite.pixel_size = pixel
-	_sprite.position = Vector3(0.0, VISUAL_HEIGHT * 0.5, 0.0)
+	_sprite.position = Vector3(0.0, sprite_y, 0.0)
 	_sprite.modulate = Color(1, 1, 1, 1)
 	_sprite.visible = tex != null
 
-	# 2) 고스트 잔상 (폭주 중 뒤에 남는 반투명 잔상)
+	# 2) 고스트 잔상 (폭주 중 뒤에 남는 반투명 잔상) — 같은 시트의 현재 프레임을 반투명으로
 	if _ghost == null:
 		_ghost = Sprite3D.new()
 		_ghost.name = "Ghost"
 		_ghost.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 		_ghost.shaded = false
 		_ghost.double_sided = false
-		_ghost.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		_ghost.alpha_scissor_threshold = 0.05
+		_ghost.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 		_ghost.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_pivot.add_child(_ghost)
 	_ghost.texture = tex
+	_ghost.hframes = hframes
+	_ghost.vframes = 1
+	_ghost.frame = 0
 	_ghost.pixel_size = pixel
-	_ghost.position = Vector3(0.0, VISUAL_HEIGHT * 0.5, -2.2)
+	_ghost.position = Vector3(0.0, sprite_y, -2.2)
 	_ghost.modulate = Color(accent.r, accent.g, accent.b, 0.38)
 	_ghost.visible = false
 
@@ -160,7 +199,7 @@ func _ensure_visuals() -> void:
 		add_child(_shadow)
 	_shadow.position = Vector3(0.0, 0.068, 0.0)
 	_shadow.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	_shadow.scale = Vector3(1.0, 1.0, 1.0)
+	_shadow.scale = Vector3(_run_scale, _run_scale, 1.0)
 
 	# 5) 다비 오줌 웅덩이 (pee 패널티 전용)
 	if _puddle == null:
@@ -245,11 +284,18 @@ func reset_visual() -> void:
 	current_speed = 0.0
 	speed_ratio = 0.0
 	_phase = 0.0
+	_run_phase = 0.0
+	_run_frame = 0
+	_anim_fps = 0.0
 	_lean = 0.0
 	_sway_x = 0.0
 	_ult_fx_hold = 0.0
 	_last_event_seen = null
 	state = State.IDLE
+	if _sprite != null:
+		_sprite.frame = 0
+	if _ghost != null:
+		_ghost.frame = 0
 	if _streak != null:
 		_streak.visible = false
 	if _ghost != null:
@@ -279,6 +325,8 @@ func update_visual(delta: float) -> void:
 	var time: float = _time
 
 	if engine == null or engine.simulation == null:
+		_anim_fps = 0.0
+		_apply_sheet_frame()
 		_apply_idle(dt, time)
 		_face_camera()
 		return
@@ -330,12 +378,24 @@ func update_visual(delta: float) -> void:
 	if stepping:
 		_phase += dt * stride_hz * TAU
 
-	var hop_amp: float = 0.10 + HOP_AMPLITUDE * minf(speed_clamp, 1.5)
+	# ── 스프라이트 시트 재생 속도 (실제 속도 비례) ────────
+	# 평상시 ~10~12fps, 필살기 폭주(2.8~4.0x) ~24~30fps, 거의 멈추면 0~3fps
+	if new_state == State.IDLE or (new_state == State.PENALTY and speed_clamp < 0.04):
+		_anim_fps = 0.0
+	elif paused or not stepping:
+		_anim_fps = 0.0
+	elif new_state == State.FINISHED:
+		_anim_fps = 6.0
+	else:
+		_anim_fps = clampf(RUN_FPS_PER_RATIO * speed_clamp, RUN_FPS_MIN if speed_clamp > 0.04 else 0.0, RUN_FPS_MAX)
+	_run_phase += dt * _anim_fps
+
+	var hop_amp: float = 0.04 + HOP_AMPLITUDE * minf(speed_clamp, 1.5)
 	var hop: float = absf(sin(_phase)) * hop_amp
 	var target_lean: float = -(lerpf(5.0, MAX_LEAN_DEGREES, clampf(speed_clamp / 1.4, 0.0, 1.0)) if stepping else 0.0)
-	var roll: float = sin(_phase * 0.5) * (2.5 + 3.5 * minf(speed_clamp, 1.5))
-	var yaw: float = sin(_phase * 0.5 + 0.9) * (4.0 + 3.0 * minf(speed_clamp, 1.5))
-	var squash: float = 1.0 + 0.07 * sin(_phase * 2.0 + 0.6)
+	var roll: float = sin(_phase * 0.5) * (1.2 + 1.6 * minf(speed_clamp, 1.5))
+	var yaw: float = sin(_phase * 0.5 + 0.9) * (2.0 + 1.6 * minf(speed_clamp, 1.5))
+	var squash: float = 1.0 + 0.03 * sin(_phase * 2.0 + 0.6)
 	var scale_mul: float = 1.0
 
 	# ── 필살기 폭주 이펙트 ────────────────────────────────
@@ -348,8 +408,8 @@ func update_visual(delta: float) -> void:
 
 	if is_ult:
 		target_lean = minf(target_lean - 9.0, -MAX_LEAN_DEGREES - 6.0)
-		hop += absf(sin(_phase * 1.5)) * 0.22
-		roll *= 1.5
+		hop += absf(sin(_phase * 1.5)) * 0.10
+		roll *= 1.3
 		scale_mul = 1.06
 	_lean = lerpf(_lean, target_lean, 1.0 - exp(-8.0 * dt))
 	_sway_x = lerpf(_sway_x, 0.0, 1.0 - exp(-6.0 * dt))
@@ -431,8 +491,8 @@ func update_visual(delta: float) -> void:
 		var loser: bool = rank == sim.finish_order.size()
 		_lean = 0.0
 		if champion:
-			hop = absf(sin(time * 5.5)) * 0.55
-			roll = sin(time * 5.5) * 5.0
+			hop = absf(sin(time * 5.5)) * 0.32
+			roll = sin(time * 5.5) * 4.0
 		elif loser:
 			_lean = 12.0
 			hop = 0.0
@@ -454,6 +514,7 @@ func update_visual(delta: float) -> void:
 	_pivot.position = Vector3(0.0, hop, 0.0)
 	_pivot.rotation_degrees = Vector3(_lean, yaw, roll)
 
+	_apply_sheet_frame()
 	_update_fx(ult_fx, new_state, paused, stepping, speed_clamp)
 	_face_camera()
 
@@ -484,10 +545,10 @@ func _update_fx(ult_fx: float, st: int, paused: bool, stepping: bool, speed_clam
 func _apply_idle(dt: float, time: float) -> void:
 	if _pivot == null:
 		return
-	var hop: float = absf(sin(time * 2.0 + float(racer_index))) * 0.04
+	var hop: float = absf(sin(time * 2.0 + float(racer_index))) * 0.03
 	position = Vector3(_lane_x(), 0.0, 0.0)
 	_pivot.position = Vector3(0.0, hop, 0.0)
-	_pivot.rotation_degrees = Vector3(0.0, 0.0, sin(time * 1.4 + float(racer_index)) * 1.5)
+	_pivot.rotation_degrees = Vector3(0.0, 0.0, sin(time * 1.4 + float(racer_index)) * 1.0)
 	if _streak != null:
 		_streak.visible = false
 	if _ghost != null and _ghost.visible:
@@ -498,12 +559,31 @@ func _apply_idle(dt: float, time: float) -> void:
 		_dust_ult.emitting = false
 
 
+## 현재 프레임 적용 — 셀 8장 중 달리는 위상(_run_phase)에 맞는 프레임
+func _apply_sheet_frame() -> void:
+	if not _has_sheet:
+		return
+	var f: int = int(_run_phase) % SHEET_FRAMES
+	if f < 0:
+		f += SHEET_FRAMES
+	_run_frame = f
+	if _sprite != null:
+		_sprite.frame = f
+	if _ghost != null:
+		_ghost.frame = f
+
+
 ## 빌보드가 항상 카메라를 향하도록 (피벗의 기울기/바운스는 위치에만 반영)
+## 시트는 오른쪽(+X)을 향한 옆모습이므로, 진행 방향(+Z)이 화면 오른쪽으로 보이는지
+## (카메라 로컬 +X 축의 월드 Z 성분 > 0)에 따라 flip_h 를 맞춘다.
 func _face_camera() -> void:
 	if camera_node == null:
 		return
 	var cam_basis: Basis = camera_node.global_transform.basis.orthonormalized()
+	var flip: bool = cam_basis.x.z < 0.0
 	if _sprite != null and _sprite.visible:
+		_sprite.flip_h = flip
 		_sprite.global_transform = Transform3D(cam_basis, _sprite.global_position)
 	if _ghost != null and _ghost.visible:
+		_ghost.flip_h = flip
 		_ghost.global_transform = Transform3D(cam_basis, _ghost.global_position)

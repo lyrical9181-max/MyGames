@@ -1,0 +1,39 @@
+{
+  "races": 10000,
+  "seed0": 1,
+  "win_rate": {
+    "dabi": 12.52,
+    "nyangmurabi": 12.85,
+    "sittungba": 12.5,
+    "ramjwi": 12.65,
+    "geobukking": 12.49,
+    "cheezepang": 12.29,
+    "capybaratte": 12.33,
+    "penguin": 12.37
+  },
+  "last_rate": {
+    "dabi": 12.5,
+    "nyangmurabi": 12.5,
+    "sittungba": 12.5,
+    "ramjwi": 12.5,
+    "geobukking": 12.5,
+    "cheezepang": 12.5,
+    "capybaratte": 12.5,
+    "penguin": 12.5
+  },
+  "top3_rate": {
+    "dabi": 37.58,
+    "nyangmurabi": 37.65,
+    "sittungba": 37.41,
+    "ramjwi": 37.59,
+    "geobukking": 37.71,
+    "cheezepang": 37.43,
+    "capybaratte": 37.1,
+    "penguin": 37.53
+  },
+  "avg_first_finish_sec": 24.5,
+  "avg_last_finish_sec": 26.8,
+  "avg_spread_sec": 2.3,
+  "avg_lead_changes": 14.73,
+  "max_warp_error": 0.1379
+}

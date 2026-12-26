@@ -1,0 +1,108 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// [FirebaseRoomService — Firebase Realtime DB 실시간 멀티플레이 어댑터 (예시/슬롯)]
+//
+// 사용 방법 (자세한 단계는 README.md 'Firebase Realtime Database 연결' 참고):
+//  1) pubspec.yaml 에 의존성 추가:
+//       firebase_core: ^3.3.0
+//       firebase_database: ^11.0.3
+//  2) Firebase 콘솔에서 프로젝트 생성 → Android 앱 등록(패키지명 com.heyloser.app)
+//     → google-services.json 다운로드 → android/app/google-services.json 에 넣기
+//  3) android/settings.gradle 의 plugins 블록에 추가:
+//       id "com.google.gms.google-services" version "4.4.2" apply false
+//     android/app/build.gradle 의 plugins 블록에 추가:
+//       id "com.google.gms.google-services"
+//  4) 이 파일을 `lib/services/firebase_room_service.dart` 로 복사(확장자 변경) 후
+//     main.dart 에서 Firebase.initializeApp() 호출 + RoomServiceFactory.create() 가
+//     FirebaseRoomService() 를 반환하도록 교체.
+//
+// DB 구조 (Realtime Database):
+//   /rooms/{roomCode}/name, stake, seed, excludeEmpty, updatedAt
+//   /rooms/{roomCode}/slots/{0..7}: { characterId, nickname, isReady, isBot, isHost }
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// import 'dart:async';
+// import 'package:firebase_database/firebase_database.dart';
+// import '../models/player_slot.dart';
+// import '../models/room.dart';
+// import 'room_service.dart';
+//
+// class FirebaseRoomService implements RoomService {
+//   final FirebaseDatabase _db = FirebaseDatabase.instance;
+//
+//   DatabaseReference _roomRef(String code) => _db.ref('rooms/${code.toUpperCase()}');
+//
+//   Map<String, dynamic> _toMap(Room room) {
+//     final Map<String, dynamic> m = room.toJson();
+//     m['slots'] = room.slots.map((PlayerSlot s) => s.toJson()).toList();
+//     return m;
+//   }
+//
+//   @override
+//   Future<String> generateUniqueCode() async {
+//     for (int i = 0; i < 30; i++) {
+//       final String code = RoomCode.random();
+//       final DataSnapshot snap = await _roomRef(code).get();
+//       if (!snap.exists) return code;
+//     }
+//     return RoomCode.random();
+//   }
+//
+//   @override
+//   Future<Room> createRoom({
+//     required String code,
+//     required String name,
+//     required String stake,
+//     required String nickname,
+//   }) async {
+//     final Room room = Room.initial(
+//       code: code.toUpperCase(), name: name, stake: stake,
+//       nickname: nickname, seed: RoomCode.randomSeed(),
+//     );
+//     await _roomRef(code).set(_toMap(room));
+//     return room;
+//   }
+//
+//   @override
+//   Future<Room?> fetchRoom(String code) async {
+//     final DataSnapshot snap = await _roomRef(code).get();
+//     if (!snap.exists) return null;
+//     return Room.fromJson(Map<String, dynamic>.from(snap.value as Map));
+//   }
+//
+//   @override
+//   Stream<Room> watchRoom(String code) {
+//     return _roomRef(code).onValue.map((DatabaseEvent event) {
+//       final Object? value = event.snapshot.value;
+//       if (value is Map) return Room.fromJson(Map<String, dynamic>.from(value));
+//       return null;
+//     }).where((Room? r) => r != null).map((Room? r) => r!);
+//   }
+//
+//   @override
+//   Stream<List<Room>> watchRoomList() {
+//     return _db.ref('rooms').onValue.map((DatabaseEvent event) {
+//       final Object? value = event.snapshot.value;
+//       final List<Room> rooms = <Room>[];
+//       if (value is Map) {
+//         value.values.forEach((Object? v) {
+//           if (v is Map) rooms.add(Room.fromJson(Map<String, dynamic>.from(v)));
+//         });
+//       }
+//       rooms.sort((Room a, Room b) => b.updatedAt.compareTo(a.updatedAt));
+//       return rooms;
+//     });
+//   }
+//
+//   @override
+//   Future<void> updateRoom(Room room) async {
+//     await _roomRef(room.code).update(_toMap(room));
+//   }
+//
+//   @override
+//   Future<void> leaveRoom(String code, int slotIndex) async {
+//     await _roomRef(code).child('slots/$slotIndex').remove();
+//   }
+//
+//   @override
+//   Future<void> dispose() async {}
+// }

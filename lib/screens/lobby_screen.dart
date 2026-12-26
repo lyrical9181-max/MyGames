@@ -27,7 +27,7 @@ class LobbyScreen extends StatefulWidget {
 }
 
 class _LobbyScreenState extends State<LobbyScreen> {
-  final RoomService _service = RoomServiceFactory.instance.roomService;
+  final RoomService _service = RoomServiceFactory.instance;
   StreamSubscription<Room>? _sub;
   Room? _room;
   bool _countdownActive = false;

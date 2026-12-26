@@ -26,7 +26,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final RoomService _service = RoomServiceFactory.instance.roomService;
+  final RoomService _service = RoomServiceFactory.instance;
   final AuthService _auth = AuthServiceFactory.instance;
   StreamSubscription<List<Room>>? _roomsSub;
   List<Room> _rooms = <Room>[];
